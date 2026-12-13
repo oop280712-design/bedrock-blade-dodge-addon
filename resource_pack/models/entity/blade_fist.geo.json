@@ -1,0 +1,65 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.blade_dodge.blade_fist",
+        "texture_width": 32,
+        "texture_height": 32,
+        "visible_bounds_width": 2.5,
+        "visible_bounds_height": 2.5,
+        "visible_bounds_offset": [0, 0.5, 0]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [0, 0, 0],
+          "binding": "q.item_slot_to_bone_name"
+        },
+        {
+          "name": "gauntlet",
+          "parent": "root",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {
+              "origin": [-3, -2, -5],
+              "size": [6, 4, 8],
+              "uv": [0, 0]
+            },
+            {
+              "origin": [-2.5, -2.5, -4],
+              "size": [5, 1, 6],
+              "uv": [0, 14]
+            }
+          ]
+        },
+        {
+          "name": "blade_left",
+          "parent": "gauntlet",
+          "pivot": [-1, 0, -4],
+          "rotation": [0, 0, -82],
+          "cubes": [
+            {
+              "origin": [-1, -0.5, -10],
+              "size": [1, 1, 8],
+              "uv": [16, 0]
+            }
+          ]
+        },
+        {
+          "name": "blade_right",
+          "parent": "gauntlet",
+          "pivot": [1, 0, -4],
+          "rotation": [0, 0, 82],
+          "cubes": [
+            {
+              "origin": [0, -0.5, -10],
+              "size": [1, 1, 8],
+              "uv": [16, 10]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

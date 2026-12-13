@@ -1,0 +1,12 @@
+{
+  "resource_pack_name": "blade_dodge",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "blade_fist": {
+      "textures": "textures/items/blade_fist"
+    },
+    "dodge_chestplate": {
+      "textures": "textures/items/dodge_chestplate"
+    }
+  }
+}

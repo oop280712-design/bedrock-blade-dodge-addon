@@ -1,0 +1,62 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.blade_dodge.blade_fist.fold_cycle": {
+      "loop": "hold_on_last_frame",
+      "animation_length": 0.42,
+      "bones": {
+        "blade_left": {
+          "rotation": {
+            "0.0": [0, 0, -82],
+            "0.08": [0, 0, -82],
+            "0.16": [0, 0, 0],
+            "0.23": [0, 0, 0],
+            "0.31": [0, 0, -82],
+            "0.42": [0, 0, -82]
+          }
+        },
+        "blade_right": {
+          "rotation": {
+            "0.0": [0, 0, 82],
+            "0.08": [0, 0, 82],
+            "0.16": [0, 0, 0],
+            "0.23": [0, 0, 0],
+            "0.31": [0, 0, 82],
+            "0.42": [0, 0, 82]
+          }
+        },
+        "gauntlet": {
+          "rotation": {
+            "0.0": [0, 0, 0],
+            "0.12": [-14, 0, 0],
+            "0.21": [20, 0, 0],
+            "0.30": [-8, 0, 0],
+            "0.42": [0, 0, 0]
+          }
+        }
+      }
+    }
+  },
+  "animation_controllers": {
+    "controller.animation.blade_dodge.blade_fist": {
+      "initial_state": "folded",
+      "states": {
+        "folded": {
+          "transitions": [
+            {
+              "unfolding": "query.is_swinging"
+            }
+          ]
+        },
+        "unfolding": {
+          "animations": ["fold_cycle"],
+          "transitions": [
+            {
+              "folded": "!query.is_swinging"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

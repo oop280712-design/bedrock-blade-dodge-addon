@@ -1,0 +1,30 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Blade & Dodge Gear BP",
+    "description": "Behavior pack for the Blade Fist and back-mounted dodge gear.",
+    "uuid": "8e05d2b9-7a73-4b2e-8e51-33bb5f13bb01",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 80]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "a8c21ec4-879c-4c0d-b97f-8db423302a11",
+      "version": [1, 0, 0]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "a8c21ec4-879c-4c0d-b97f-8db423302a12",
+      "version": [1, 0, 0],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "module_name": "@minecraft/server",
+      "version": "2.0.0"
+    }
+  ]
+}

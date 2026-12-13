@@ -1,0 +1,35 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "blade_dodge:dodge_chestplate"
+    },
+    "tags": ["crafting_table"],
+    "pattern": [
+      "IRI",
+      "SCS",
+      "IPI"
+    ],
+    "key": {
+      "I": {
+        "item": "minecraft:iron_ingot"
+      },
+      "R": {
+        "item": "minecraft:redstone"
+      },
+      "S": {
+        "item": "minecraft:slime_ball"
+      },
+      "C": {
+        "item": "minecraft:chain"
+      },
+      "P": {
+        "item": "minecraft:piston"
+      }
+    },
+    "result": {
+      "item": "blade_dodge:dodge_chestplate",
+      "count": 1
+    }
+  }
+}

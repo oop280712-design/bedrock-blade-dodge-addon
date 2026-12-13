@@ -1,0 +1,23 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Blade & Dodge Gear RP",
+    "description": "Models, textures, and animations for Blade & Dodge Gear.",
+    "uuid": "fd42e9fb-2ae9-49d2-bfc4-6778c3221081",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 80]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "fd42e9fb-2ae9-49d2-bfc4-6778c3221082",
+      "version": [1, 0, 0]
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "8e05d2b9-7a73-4b2e-8e51-33bb5f13bb01",
+      "version": [1, 0, 0]
+    }
+  ]
+}
