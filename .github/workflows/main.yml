@@ -1,4 +1,4 @@
-name: Build Add-on Packs and Deploy Web UI
+name: All-in-One Master Workflow (Scan, Pack BP/RP, Build .zip/.mcaddon & Deploy Web UI)
 
 on:
   push:
@@ -15,11 +15,45 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  package-addon:
+  scan-and-package:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Scan and read values from all files in repository (including subfolders)
+        run: |
+          python3 - << 'EOF'
+          import os
+          import json
+
+          ignore_dirs = {".git", ".github", "node_modules", "dist", "site"}
+
+          for root, dirs, files in os.walk("."):
+              dirs[:] = [d for d in dirs if d not in ignore_dirs]
+              for filename in sorted(files):
+                  filepath = os.path.join(root, filename)
+                  print("=" * 60)
+                  print(f"FILE: {filepath}")
+                  try:
+                      with open(filepath, "r", encoding="utf-8", errors="replace") as f:
+                          raw = f.read()
+                  except Exception as e:
+                      print(f"  [Error reading file]: {e}")
+                      continue
+
+                  if filename.endswith(".json"):
+                      try:
+                          data = json.loads(raw)
+                          print("  [JSON Parsed OK]:", list(data.keys()) if isinstance(data, dict) else type(data).__name__)
+                      except Exception as e:
+                          print(f"  [Invalid JSON]: {e}")
+                  else:
+                      lines = raw.splitlines()
+                      print(f"  [Lines: {len(lines)} | Preview first 10 lines]:")
+                      for line in lines[:10]:
+                          print(f"    {line}")
+          EOF
 
       - name: Package behavior pack, resource pack, and all-in-one .zip / .mcaddon
         run: |
@@ -37,15 +71,15 @@ jobs:
             echo "Note: 'resource pack' folder not found, skipping separate resource_pack.zip"
           fi
 
-          zip -r dist/addon-pack.zip . -x ".git/*" ".github/*" "dist/*"
+          zip -r dist/addon-pack.zip . -x ".git/*" ".github/*" "dist/*" "site/*"
           cp dist/addon-pack.zip dist/addon-pack.mcaddon
 
           ls -lh dist/
 
-      - name: Upload all packaged artifacts
+      - name: Upload all packaged artifacts (.zip and .mcaddon)
         uses: actions/upload-artifact@v4
         with:
-          name: addon-all-packages
+          name: all-addon-packages
           path: dist/*
 
   build-web:
@@ -54,193 +88,193 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Generate single-file web app (index.html)
+      - name: Generate single-file GitHub-like Web UI with AI Helper (index.html)
         run: |
           mkdir -p site
           cat << 'EOF' > site/index.html
-<!DOCTYPE html>
-<html lang="th">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mini GitHub + AI Studio</title>
-  <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
-    body { margin: 0; background: #0d1117; color: #e6edf3; }
-    header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 18px; background: #161b22; border-bottom: 1px solid #30363d; }
-    .brand { font-weight: 700; font-size: 16px; }
-    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    button, .btn-upload { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
-    button:hover, .btn-upload:hover { background: #30363d; }
-    .primary { background: #238636; border-color: #2ea043; }
-    .primary:hover { background: #2ea043; }
-    .grid { display: grid; grid-template-columns: 280px 1fr 320px; min-height: calc(100vh - 56px); }
-    @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
-    .panel { padding: 14px; border-right: 1px solid #30363d; }
-    .panel:last-child { border-right: none; border-top: 1px solid #30363d; }
-    .tree-item { padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; display: flex; justify-content: space-between; }
-    .tree-item:hover { background: #161b22; }
-    textarea, input[type="text"] { width: 100%; background: #010409; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 8px; font-size: 13px; }
-    textarea { min-height: 260px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .preview-img { max-width: 100%; max-height: 320px; border-radius: 8px; margin-top: 10px; border: 1px solid #30363d; }
-    .chat-log { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-    .msg { padding: 8px 10px; border-radius: 8px; font-size: 13px; background: #161b22; border: 1px solid #30363d; white-space: pre-wrap; }
-    .msg.user { background: #1f2937; border-color: #3b82f6; }
-    .row { display: flex; gap: 8px; margin-bottom: 8px; }
-  </style>
-</head>
-<body>
-  <header>
-    <div class="brand">Mini GitHub Web + AI Helper</div>
-    <div class="actions">
-      <button onclick="createFile()">+ Create new file</button>
-      <button onclick="createFolder()">+ Create new folder</button>
-      <label class="btn-upload">Upload files (.png/.jpg/any) <input type="file" multiple accept=".png,.jpg,.jpeg,*" style="display:none" onchange="handleFiles(this.files)" /></label>
-      <label class="btn-upload">Upload folder <input type="file" webkitdirectory directory multiple style="display:none" onchange="handleFiles(this.files)" /></label>
-      <button class="primary" onclick="downloadZipLike()">Export JSON Bundle</button>
-    </div>
-  </header>
-  <div class="grid">
-    <div class="panel">
-      <div style="font-weight:600;margin-bottom:8px;">Files & Folders</div>
-      <div id="fileTree"></div>
-    </div>
-    <div class="panel">
-      <div class="row">
-        <input type="text" id="currentPath" placeholder="path/to/file.txt" />
-        <button class="primary" onclick="saveFile()">Save</button>
-      </div>
-      <textarea id="editor" placeholder="เนื้อหาไฟล์หรือโค้ด..."></textarea>
-      <div id="imagePreview"></div>
-    </div>
-    <div class="panel">
-      <div style="font-weight:600;margin-bottom:8px;">AI ผู้ช่วย (แถมในหน้าเว็บ)</div>
-      <div class="chat-log" id="chatLog">
-        <div class="msg">สวัสดีครับ ถามไอเดียโครงสร้างไฟล์ โค้ด หรือแอนิเมชันได้เลย</div>
-      </div>
-      <div class="row">
-        <input type="text" id="aiInput" placeholder="พิมพ์คำถามให้ AI..." onkeydown="if(event.key==='Enter') askAI()" />
-        <button class="primary" onclick="askAI()">ส่ง</button>
-      </div>
-    </div>
-  </div>
-  <script>
-    const state = {
-      files: {
-        "README.md": "# Add-on Workspace\nสร้างไฟล์ โฟลเดอร์ หรืออัปโหลดรูป PNG/JPG ได้เลย"
-      },
-      active: "README.md"
-    };
+          <!DOCTYPE html>
+          <html lang="th">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <title>Mini GitHub + AI Studio</title>
+            <style>
+              * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+              body { margin: 0; background: #0d1117; color: #e6edf3; }
+              header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 18px; background: #161b22; border-bottom: 1px solid #30363d; }
+              .brand { font-weight: 700; font-size: 16px; }
+              .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+              button, .btn-upload { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+              button:hover, .btn-upload:hover { background: #30363d; }
+              .primary { background: #238636; border-color: #2ea043; }
+              .primary:hover { background: #2ea043; }
+              .grid { display: grid; grid-template-columns: 280px 1fr 320px; min-height: calc(100vh - 56px); }
+              @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+              .panel { padding: 14px; border-right: 1px solid #30363d; }
+              .panel:last-child { border-right: none; border-top: 1px solid #30363d; }
+              .tree-item { padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; display: flex; justify-content: space-between; }
+              .tree-item:hover { background: #161b22; }
+              textarea, input[type="text"] { width: 100%; background: #010409; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px; padding: 8px; font-size: 13px; }
+              textarea { min-height: 260px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+              .preview-img { max-width: 100%; max-height: 320px; border-radius: 8px; margin-top: 10px; border: 1px solid #30363d; }
+              .chat-log { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+              .msg { padding: 8px 10px; border-radius: 8px; font-size: 13px; background: #161b22; border: 1px solid #30363d; white-space: pre-wrap; }
+              .msg.user { background: #1f2937; border-color: #3b82f6; }
+              .row { display: flex; gap: 8px; margin-bottom: 8px; }
+            </style>
+          </head>
+          <body>
+            <header>
+              <div class="brand">Mini GitHub Web + AI Helper</div>
+              <div class="actions">
+                <button onclick="createFile()">+ Create new file</button>
+                <button onclick="createFolder()">+ Create new folder</button>
+                <label class="btn-upload">Upload files (.png/.jpg/any) <input type="file" multiple accept=".png,.jpg,.jpeg,*" style="display:none" onchange="handleFiles(this.files)" /></label>
+                <label class="btn-upload">Upload folder <input type="file" webkitdirectory directory multiple style="display:none" onchange="handleFiles(this.files)" /></label>
+                <button class="primary" onclick="downloadBundle()">Export JSON Bundle</button>
+              </div>
+            </header>
+            <div class="grid">
+              <div class="panel">
+                <div style="font-weight:600;margin-bottom:8px;">Files & Folders</div>
+                <div id="fileTree"></div>
+              </div>
+              <div class="panel">
+                <div class="row">
+                  <input type="text" id="currentPath" placeholder="path/to/file.txt" />
+                  <button class="primary" onclick="saveFile()">Save</button>
+                </div>
+                <textarea id="editor" placeholder="เนื้อหาไฟล์หรือโค้ด..."></textarea>
+                <div id="imagePreview"></div>
+              </div>
+              <div class="panel">
+                <div style="font-weight:600;margin-bottom:8px;">AI ผู้ช่วย (แถมในหน้าเว็บ)</div>
+                <div class="chat-log" id="chatLog">
+                  <div class="msg">สวัสดีครับ ถามไอเดียโครงสร้างไฟล์ โค้ด หรือแอนิเมชันได้เลย</div>
+                </div>
+                <div class="row">
+                  <input type="text" id="aiInput" placeholder="พิมพ์คำถามให้ AI..." onkeydown="if(event.key==='Enter') askAI()" />
+                  <button class="primary" onclick="askAI()">ส่ง</button>
+                </div>
+              </div>
+            </div>
+            <script>
+              const state = {
+                files: {
+                  "README.md": "# Add-on Workspace\nสร้างไฟล์ โฟลเดอร์ หรืออัปโหลดรูป PNG/JPG ได้เลย"
+                },
+                active: "README.md"
+              };
 
-    function renderTree() {
-      const el = document.getElementById("fileTree");
-      el.innerHTML = "";
-      Object.keys(state.files).sort().forEach(path => {
-        const div = document.createElement("div");
-        div.className = "tree-item";
-        div.innerHTML = `<span>${path}</span><span>เปิด</span>`;
-        div.onclick = () => openFile(path);
-        el.appendChild(div);
-      });
-    }
+              function renderTree() {
+                const el = document.getElementById("fileTree");
+                el.innerHTML = "";
+                Object.keys(state.files).sort().forEach(path => {
+                  const div = document.createElement("div");
+                  div.className = "tree-item";
+                  div.innerHTML = `<span>${path}</span><span>เปิด</span>`;
+                  div.onclick = () => openFile(path);
+                  el.appendChild(div);
+                });
+              }
 
-    function openFile(path) {
-      state.active = path;
-      document.getElementById("currentPath").value = path;
-      const val = state.files[path] || "";
-      const prev = document.getElementById("imagePreview");
-      if (val.startsWith("data:image/")) {
-        document.getElementById("editor").value = "[Binary Image Data URL]";
-        prev.innerHTML = `<img class="preview-img" src="${val}" alt="${path}" />`;
-      } else {
-        document.getElementById("editor").value = val;
-        prev.innerHTML = "";
-      }
-    }
+              function openFile(path) {
+                state.active = path;
+                document.getElementById("currentPath").value = path;
+                const val = state.files[path] || "";
+                const prev = document.getElementById("imagePreview");
+                if (val.startsWith("data:image/")) {
+                  document.getElementById("editor").value = "[Binary Image Data URL]";
+                  prev.innerHTML = `<img class="preview-img" src="${val}" alt="${path}" />`;
+                } else {
+                  document.getElementById("editor").value = val;
+                  prev.innerHTML = "";
+                }
+              }
 
-    function saveFile() {
-      const p = document.getElementById("currentPath").value.trim();
-      if (!p) return;
-      const curVal = document.getElementById("editor").value;
-      if (curVal !== "[Binary Image Data URL]") {
-        state.files[p] = curVal;
-      }
-      state.active = p;
-      renderTree();
-      openFile(p);
-    }
+              function saveFile() {
+                const p = document.getElementById("currentPath").value.trim();
+                if (!p) return;
+                const curVal = document.getElementById("editor").value;
+                if (curVal !== "[Binary Image Data URL]") {
+                  state.files[p] = curVal;
+                }
+                state.active = p;
+                renderTree();
+                openFile(p);
+              }
 
-    function createFile() {
-      const name = prompt("ระบุชื่อไฟล์ เช่น folder/file.json หรือ blade_fist.js");
-      if (!name) return;
-      state.files[name.trim()] = "";
-      renderTree();
-      openFile(name.trim());
-    }
+              function createFile() {
+                const name = prompt("ระบุชื่อไฟล์ เช่น folder/file.json หรือ blade_fist.js");
+                if (!name) return;
+                state.files[name.trim()] = "";
+                renderTree();
+                openFile(name.trim());
+              }
 
-    function createFolder() {
-      const folder = prompt("ระบุชื่อโฟลเดอร์ เช่น behavior pack หรือ resource pack/textures");
-      if (!folder) return;
-      const clean = folder.trim().replace(/\/+$/, "");
-      const keepPath = `${clean}/.gitkeep`;
-      state.files[keepPath] = "";
-      renderTree();
-      openFile(keepPath);
-    }
+              function createFolder() {
+                const folder = prompt("ระบุชื่อโฟลเดอร์ เช่น behavior pack หรือ resource pack/textures");
+                if (!folder) return;
+                const clean = folder.trim().replace(/\/+$/, "");
+                const keepPath = `${clean}/.gitkeep`;
+                state.files[keepPath] = "";
+                renderTree();
+                openFile(keepPath);
+              }
 
-    function handleFiles(fileList) {
-      Array.from(fileList).forEach(file => {
-        const relPath = (file.webkitRelativePath || file.name).replace(/^\/+/, "");
-        const reader = new FileReader();
-        if (file.type.startsWith("image/") || /\.(png|jpe?g)$/i.test(file.name)) {
-          reader.onload = e => {
-            state.files[relPath] = e.target.result;
-            renderTree();
-            openFile(relPath);
-          };
-          reader.readAsDataURL(file);
-        } else {
-          reader.onload = e => {
-            state.files[relPath] = e.target.result;
-            renderTree();
-            openFile(relPath);
-          };
-          reader.readAsText(file);
-        }
-      });
-    }
+              function handleFiles(fileList) {
+                Array.from(fileList).forEach(file => {
+                  const relPath = (file.webkitRelativePath || file.name).replace(/^\/+/, "");
+                  const reader = new FileReader();
+                  if (file.type.startsWith("image/") || /\.(png|jpe?g)$/i.test(file.name)) {
+                    reader.onload = e => {
+                      state.files[relPath] = e.target.result;
+                      renderTree();
+                      openFile(relPath);
+                    };
+                    reader.readAsDataURL(file);
+                  } else {
+                    reader.onload = e => {
+                      state.files[relPath] = e.target.result;
+                      renderTree();
+                      openFile(relPath);
+                    };
+                    reader.readAsText(file);
+                  }
+                });
+              }
 
-    function downloadZipLike() {
-      const blob = new Blob([JSON.stringify(state.files, null, 2)], { type: "application/json" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = "workspace-bundle.json";
-      a.click();
-    }
+              function downloadBundle() {
+                const blob = new Blob([JSON.stringify(state.files, null, 2)], { type: "application/json" });
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = "workspace-bundle.json";
+                a.click();
+              }
 
-    function askAI() {
-      const inp = document.getElementById("aiInput");
-      const q = inp.value.trim();
-      if (!q) return;
-      const log = document.getElementById("chatLog");
-      log.innerHTML += `<div class="msg user">${q}</div>`;
-      inp.value = "";
-      let reply = "แนะนำให้แยกโฟลเดอร์ชัดเจน เช่น behavior pack/ และ resource pack/ แล้วตั้งชื่อแอนิเมชันกางใบมีด (unfold) กับการคืนท่ายืนเดิมหลังหลบหลีกให้แยกจังหวะกันครับ";
-      if (q.includes("ใบมีด") || q.includes("หมัด")) {
-        reply = "หมัดติดใบมีด: ให้สถานะ idle เป็นหมัดปกติ เมื่อเริ่มโจมตีเล่นแอนิเมชันกางใบมีด (unfold) ต่อด้วยจังหวะต่อย แล้วเล่นแอนิเมชันพับเก็บ (fold) คืนสู่สถานะปกติ";
-      } else if (q.includes("หลบ")) {
-        reply = "อุปกรณ์หลบหลีกด้านหลัง: อ้างอิงจุดยึดที่เกราะอกด้านหลัง เมื่อตรวจจับสิ่งกีดขวาง/อันตรายให้สั่งเคลื่อนที่หลบแล้ว blend กลับสู่ท่ายืนปกติ";
-      }
-      log.innerHTML += `<div class="msg">${reply}</div>`;
-      log.scrollTop = log.scrollHeight;
-    }
+              function askAI() {
+                const inp = document.getElementById("aiInput");
+                const q = inp.value.trim();
+                if (!q) return;
+                const log = document.getElementById("chatLog");
+                log.innerHTML += `<div class="msg user">${q}</div>`;
+                inp.value = "";
+                let reply = "แนะนำให้แยกโฟลเดอร์ชัดเจน เช่น behavior pack/ และ resource pack/ แล้วตั้งชื่อแอนิเมชันกางใบมีด (unfold) กับการคืนท่ายืนเดิมหลังหลบหลีกให้แยกจังหวะกันครับ";
+                if (q.includes("ใบมีด") || q.includes("หมัด")) {
+                  reply = "หมัดติดใบมีด: ให้สถานะ idle เป็นหมัดปกติ เมื่อเริ่มโจมตีเล่นแอนิเมชันกางใบมีด (unfold) ต่อด้วยจังหวะต่อย แล้วเล่นแอนิเมชันพับเก็บ (fold) คืนสู่สถานะปกติ";
+                } else if (q.includes("หลบ")) {
+                  reply = "อุปกรณ์หลบหลีกด้านหลัง: อ้างอิงจุดยึดที่เกราะอกด้านหลัง เมื่อตรวจจับสิ่งกีดขวาง/อันตรายให้สั่งเคลื่อนที่หลบแล้ว blend กลับสู่ท่ายืนปกติ";
+                }
+                log.innerHTML += `<div class="msg">${reply}</div>`;
+                log.scrollTop = log.scrollHeight;
+              }
 
-    renderTree();
-    openFile("README.md");
-  </script>
-</body>
-</html>
-EOF
+              renderTree();
+              openFile("README.md");
+            </script>
+          </body>
+          </html>
+          EOF
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
