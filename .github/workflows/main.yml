@@ -1,0 +1,41 @@
+name: Build Behavior and Resource Pack Zips
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  package-packs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package behavior pack and resource pack into .zip
+        run: |
+          mkdir -p dist
+
+          if [ -d "behavior pack" ]; then
+            (cd "behavior pack" && zip -r "../dist/behavior_pack.zip" .)
+          else
+            echo "Warning: 'behavior pack' folder not found!"
+            exit 1
+          fi
+
+          if [ -d "resource pack" ]; then
+            (cd "resource pack" && zip -r "../dist/resource_pack.zip" .)
+          else
+            echo "Warning: 'resource pack' folder not found!"
+            exit 1
+          fi
+
+          ls -lh dist/
+
+      - name: Upload zipped packs as artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: addon-packs-zip
+          path: |
+            dist/behavior_pack.zip
+            dist/resource_pack.zip
